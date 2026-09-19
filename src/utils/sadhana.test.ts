@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { SadhanaBlock, SadhanaPhase, SadhanaPractice } from '@/types';
-import { resolveSadhanaPractice, sadhanaTotalSeconds } from '@/utils/sadhana';
+import {
+  resolveSadhanaPractice,
+  SADHANA_VARIANT_SLOT,
+  sadhanaTotalSeconds,
+} from '@/utils/sadhana';
 
 const blocks: SadhanaBlock[] = [
   { id: 'a', title: 'A', durationSeconds: 60, audioUrl: '/a.mp3' },
@@ -31,6 +35,70 @@ describe('sadhana phase resolve with alternatives', () => {
     const { slots, phases } = resolveSadhanaPractice(practice, blocks, { 1: 'c' });
     expect(slots[1]?.selectedBlockId).toBe('c');
     expect(phases.some((p) => p.sourceBlockId === 'c' || p.id === 'c')).toBe(true);
+  });
+
+  it('uses custom alternative labels from schema', () => {
+    const labeled: SadhanaPractice = {
+      id: 'labeled',
+      title: 'Labeled',
+      phases: [
+        { id: 'a' },
+        {
+          alternatives: [
+            { id: 'b', label: 'Beta custom', description: 'Short B' },
+            { id: 'c', label: 'Gamma custom' },
+          ],
+        },
+      ],
+    };
+    const { slots } = resolveSadhanaPractice(labeled, blocks);
+    expect(slots[1]?.alternatives).toEqual([
+      { blockId: 'b', label: 'Beta custom', description: 'Short B' },
+      { blockId: 'c', label: 'Gamma custom', description: undefined },
+    ]);
+  });
+
+  it('resolves root practice alternatives into full variant', () => {
+    const shell: SadhanaPractice = {
+      id: 'shell',
+      title: 'Shell',
+      alternatives: [
+        { id: 'v1', label: 'Variant one' },
+        { id: 'v2', label: 'Variant two' },
+      ],
+    };
+    const v1: SadhanaPractice = {
+      id: 'v1',
+      hidden: true,
+      title: 'V1',
+      phases: [{ id: 'a' }],
+    };
+    const v2: SadhanaPractice = {
+      id: 'v2',
+      hidden: true,
+      title: 'V2',
+      phases: [{ id: 'b' }],
+    };
+    const ctx = {
+      practicesById: { v1, v2 },
+      allChoices: {},
+    };
+
+    const defaultResolved = resolveSadhanaPractice(shell, blocks, {}, ctx);
+    expect(defaultResolved.practiceAlternatives?.map((a) => a.blockId)).toEqual(['v1', 'v2']);
+    expect(defaultResolved.selectedPracticeVariantId).toBe('v1');
+    expect(defaultResolved.slots).toHaveLength(1);
+    expect(defaultResolved.slots[0]?.label).toBe('A');
+
+    const picked = resolveSadhanaPractice(
+      shell,
+      blocks,
+      { [SADHANA_VARIANT_SLOT]: 'v2' },
+      ctx,
+    );
+    expect(picked.selectedPracticeVariantId).toBe('v2');
+    expect(picked.slots[0]?.label).toBe('B');
+    expect(picked.practiceAlternatives).toBeDefined();
   });
 
   it('sums durations with overrides', () => {

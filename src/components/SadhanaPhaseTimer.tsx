@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatTime, wallClockProgress } from '@/utils/time';
-import {
-  debugPhaseTargetSeconds,
-  phaseAudioFlags,
-  SADHANA_DEBUG_PHASE_CAP_SEC,
-} from '@/utils/sadhanaDebug';
-import type { SadhanaPhaseSlot } from '@/types';
+import { AlternativeSwipePicker } from '@/components/AlternativeSwipePicker';
+import type { SadhanaPhaseAlternative, SadhanaPhaseSlot } from '@/types';
+import { createHorizontalSwipeHandlers, createVerticalSwipeHandlers } from '@/utils/altSwipe';
 import { formatPhaseDuration } from '@/utils/sadhana';
 import './SadhanaPhaseTimer.css';
 
@@ -21,7 +18,11 @@ type Phase = {
 interface SadhanaPhaseTimerProps {
   phases: Phase[];
   slots?: SadhanaPhaseSlot[];
-  onBlockChoiceChange?: (slotIndex: number, blockId: string) => void;
+  choicesPracticeId?: string;
+  practiceAlternatives?: SadhanaPhaseAlternative[];
+  selectedPracticeVariantId?: string;
+  onPracticeVariantChange?: (variantId: string) => void;
+  onBlockChoiceChange?: (choicesPracticeId: string, choicesSlotIndex: number, blockId: string) => void;
   onComplete: () => void;
   running: boolean;
   onRunningChange: (running: boolean) => void;
@@ -34,11 +35,9 @@ interface SadhanaPhaseTimerProps {
     phaseProgress: number;
     running: boolean;
   }) => void;
-  debugMode?: boolean;
-  onDebugModeChange?: (enabled: boolean) => void;
   onTotalDurationChange?: (totalSeconds: number) => void;
+  focusMode?: boolean;
   labels: {
-    phases: string;
     total: string;
     start: string;
     pause: string;
@@ -48,13 +47,8 @@ interface SadhanaPhaseTimerProps {
     phaseOf: string;
     prevPhase: string;
     nextPhase: string;
-    debugMode: string;
-    debugHint: string;
-    debugSkip: string;
-    debugAudioMain: string;
-    debugAudioStart: string;
-    debugAudioEnd: string;
-    chooseBlock?: string;
+    swipeHint: string;
+    alternativeOf: string;
   };
 }
 
@@ -89,16 +83,59 @@ function loadAudioDurationSeconds(url: string): Promise<number> {
   return p;
 }
 
+function phaseTargetSeconds(
+  durationSeconds: number | undefined,
+  audioDuration: number | undefined,
+): number | null {
+  if (typeof durationSeconds === 'number' && Number.isFinite(durationSeconds)) {
+    return durationSeconds;
+  }
+  if (typeof audioDuration === 'number' && audioDuration > 0) {
+    return audioDuration;
+  }
+  return null;
+}
+
+function isTimedPhase(phase: Phase): boolean {
+  return typeof phase.durationSeconds === 'number' && phase.durationSeconds > 0;
+}
+
+function PlayIcon() {
+  return (
+    <svg className="sadhana-timer-run__icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M8 5v14l11-7z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function PauseIcon() {
+  return (
+    <svg className="sadhana-timer-run__icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function RestartIcon() {
+  return (
+    <svg className="sadhana-timer-run__icon" viewBox="0 0 24 24" aria-hidden>
+      <path
+        d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 function sumPhasesSeconds(
   slotPhases: Phase[],
   audioDurations: Record<string, number>,
-  debugMode: boolean,
 ): number | null {
   if (slotPhases.length === 0) return null;
   let sum = 0;
   for (const p of slotPhases) {
     const audioDur = p.audioUrl ? audioDurations[p.audioUrl] : undefined;
-    const sec = debugPhaseTargetSeconds(debugMode, p.durationSeconds, audioDur);
+    const sec = phaseTargetSeconds(p.durationSeconds, audioDur);
     if (sec == null || sec <= 0) return null;
     sum += sec;
   }
@@ -108,6 +145,10 @@ function sumPhasesSeconds(
 export function SadhanaPhaseTimer({
   phases,
   slots,
+  choicesPracticeId,
+  practiceAlternatives,
+  selectedPracticeVariantId,
+  onPracticeVariantChange,
   onBlockChoiceChange,
   onComplete,
   running,
@@ -117,9 +158,8 @@ export function SadhanaPhaseTimer({
   initialPhaseProgress = 0,
   initialRunning = false,
   onPhaseStateChange,
-  debugMode = false,
-  onDebugModeChange,
   onTotalDurationChange,
+  focusMode = false,
   labels,
 }: SadhanaPhaseTimerProps) {
   const [phaseIndex, setPhaseIndex] = useState(initialPhaseIndex);
@@ -159,55 +199,34 @@ export function SadhanaPhaseTimer({
 
   const currentPhase = phases[phaseIndex];
   const currentAudioDuration = currentPhase?.audioUrl ? audioDurations[currentPhase.audioUrl] : undefined;
-  const naturalTargetSeconds =
-    typeof currentPhase?.durationSeconds === 'number'
-      ? currentPhase.durationSeconds
-      : typeof currentAudioDuration === 'number' && currentAudioDuration > 0
-        ? currentAudioDuration
-        : null;
-  const targetSeconds = debugPhaseTargetSeconds(
-    debugMode,
-    currentPhase?.durationSeconds,
-    currentAudioDuration,
-  );
+  const targetSeconds = phaseTargetSeconds(currentPhase?.durationSeconds, currentAudioDuration);
 
   const remaining = targetSeconds == null ? 0 : Math.max(0, targetSeconds - progress);
-  const pct = targetSeconds && targetSeconds > 0 ? Math.min(1, progress / targetSeconds) : 0;
-  const circumference = 2 * Math.PI * 88;
-  const dashOffset = circumference * (1 - pct);
 
   const totalSeconds = useMemo(() => {
     let sum = 0;
     for (const p of phases) {
       const audioDur = p.audioUrl ? audioDurations[p.audioUrl] : undefined;
-      const sec = debugPhaseTargetSeconds(debugMode, p.durationSeconds, audioDur);
+      const sec = phaseTargetSeconds(p.durationSeconds, audioDur);
       if (typeof sec === 'number' && sec > 0) sum += sec;
     }
     return sum;
-  }, [audioDurations, debugMode, phases]);
+  }, [audioDurations, phases]);
 
-  useEffect(() => {
-    if (!debugMode || !currentPhase || setupMode) return;
-    const flags = phaseAudioFlags(currentPhase);
-    console.info(
-      `[sadhana-debug] #${phaseIndex + 1} ${currentPhase.label}`,
-      flags,
-      {
-        target: targetSeconds,
-        natural: naturalTargetSeconds,
-        audioUrl: currentPhase.audioUrl,
-        startingAudioUrl: currentPhase.startingAudioUrl,
-        finishingAudioUrl: currentPhase.finishingAudioUrl,
-      },
-    );
-  }, [
-    currentPhase,
-    debugMode,
-    naturalTargetSeconds,
-    phaseIndex,
-    setupMode,
-    targetSeconds,
-  ]);
+  const totalRemaining = useMemo(() => {
+    let sum = 0;
+    for (let i = phaseIndex; i < phases.length; i++) {
+      const p = phases[i];
+      const audioDur = p.audioUrl ? audioDurations[p.audioUrl] : undefined;
+      const sec = phaseTargetSeconds(p.durationSeconds, audioDur);
+      if (typeof sec !== 'number' || sec <= 0) continue;
+      sum += i === phaseIndex ? remaining : sec;
+    }
+    return sum;
+  }, [audioDurations, phaseIndex, phases, remaining]);
+
+  const prevPhase = phaseIndex > 0 ? phases[phaseIndex - 1] : null;
+  const nextPhase = phaseIndex < phases.length - 1 ? phases[phaseIndex + 1] : null;
 
   useEffect(() => {
     onTotalDurationChange?.(totalSeconds);
@@ -407,18 +426,47 @@ export function SadhanaPhaseTimer({
     return () => clearInterval(id);
   }, [advancePhase, currentPhase, overlayActive, playFinishing, running, targetSeconds]);
 
-  const debugToggle = onDebugModeChange ? (
-    <label className="sadhana-debug-toggle">
-      <input
-        type="checkbox"
-        checked={debugMode}
-        onChange={(e) => onDebugModeChange(e.target.checked)}
-      />
-      <span>
-        {labels.debugMode.replace('{sec}', String(SADHANA_DEBUG_PHASE_CAP_SEC))}
-      </span>
-    </label>
-  ) : null;
+  const variantTouchStart = useRef<number | null>(null);
+  const phaseTouchStartY = useRef<number | null>(null);
+  const cyclePracticeVariant = useCallback(
+    (direction: -1 | 1) => {
+      if (!practiceAlternatives || practiceAlternatives.length < 2 || !onPracticeVariantChange) {
+        return;
+      }
+      const currentId =
+        selectedPracticeVariantId ?? practiceAlternatives[0]?.blockId ?? '';
+      const idx = Math.max(
+        0,
+        practiceAlternatives.findIndex((alt) => alt.blockId === currentId),
+      );
+      const next =
+        practiceAlternatives[
+          (idx + direction + practiceAlternatives.length) % practiceAlternatives.length
+        ]!;
+      onPracticeVariantChange(next.blockId);
+    },
+    [practiceAlternatives, selectedPracticeVariantId, onPracticeVariantChange],
+  );
+  const variantInnerSwipe = useMemo(
+    () =>
+      createHorizontalSwipeHandlers(cyclePracticeVariant, variantTouchStart, {
+        recordGesture: true,
+      }),
+    [cyclePracticeVariant],
+  );
+
+  const cyclePhase = useCallback(
+    (direction: -1 | 1) => {
+      goToPhase(phaseIndex + direction);
+    },
+    [goToPhase, phaseIndex],
+  );
+
+  const phaseSwipe = useMemo(
+    () =>
+      createVerticalSwipeHandlers(cyclePhase, phaseTouchStartY, { stopPropagation: true }),
+    [cyclePhase],
+  );
 
   if (setupMode) {
     const setupSlots: SadhanaPhaseSlot[] =
@@ -432,75 +480,102 @@ export function SadhanaPhaseTimer({
         phaseCount: 1,
       }));
 
+    const variantId =
+      selectedPracticeVariantId ?? practiceAlternatives?.[0]?.blockId ?? '';
+
     return (
-      <div className="sadhana-timer-setup glass-panel">
-        {debugMode && (
-          <p className="sadhana-debug-banner" role="status">
-            {labels.debugHint.replace('{sec}', String(SADHANA_DEBUG_PHASE_CAP_SEC))}
-          </p>
+      <div
+        className={
+          practiceAlternatives && practiceAlternatives.length > 1
+            ? 'sadhana-timer-setup sadhana-timer-setup--has-variant glass-panel'
+            : 'sadhana-timer-setup glass-panel'
+        }
+      >
+        {practiceAlternatives && practiceAlternatives.length > 1 && (
+          <AlternativeSwipePicker
+            className="sadhana-timer-setup__variant"
+            hintArrows
+            alternatives={practiceAlternatives}
+            selectedBlockId={variantId}
+            onChange={(id) => onPracticeVariantChange?.(id)}
+            swipeHint={labels.swipeHint}
+            counterLabel={labels.alternativeOf
+              .replace(
+                '{current}',
+                String(
+                  practiceAlternatives.findIndex((a) => a.blockId === variantId) + 1 || 1,
+                ),
+              )
+              .replace('{total}', String(practiceAlternatives.length))}
+          />
         )}
-        {debugToggle}
-        <p className="section-title">{labels.phases}</p>
-        <ol className={`sadhana-timer-setup__list${debugMode ? ' sadhana-timer-setup__list--debug' : ''}`}>
+        <div
+          className="sadhana-timer-setup__inner"
+          {...(practiceAlternatives && practiceAlternatives.length > 1
+            ? variantInnerSwipe
+            : {})}
+        >
+        <ol className="sadhana-timer-setup__list">
           {(() => {
             let phaseOffset = 0;
-            return setupSlots.map((slot, i) => {
-            const slotPhases = slots
-              ? phases.slice(phaseOffset, phaseOffset + slot.phaseCount)
-              : [phases[i]!].filter(Boolean);
-            phaseOffset += slot.phaseCount;
+            let displayNum = 0;
+            return setupSlots.flatMap((slot, i) => {
+              const slotPhases = slots
+                ? phases.slice(phaseOffset, phaseOffset + slot.phaseCount)
+                : [phases[i]!].filter(Boolean);
+              phaseOffset += slot.phaseCount;
 
-            const flags = slotPhases[0] ? phaseAudioFlags(slotPhases[0]) : null;
-            const slotSec = sumPhasesSeconds(slotPhases, audioDurations, debugMode);
+              const slotSec = sumPhasesSeconds(slotPhases, audioDurations);
+              const showSlot =
+                Boolean(slot.alternatives?.length) || slotPhases.some(isTimedPhase);
+              if (!showSlot) return [];
 
-            return (
-              <li
-                key={`slot-${slot.slotIndex}`}
-                className={slot.alternatives ? 'sadhana-timer-setup__item--choice' : undefined}
-              >
-                <span className="sadhana-timer-setup__num">{i + 1}</span>
-                <div className="sadhana-timer-setup__body">
-                  {slot.alternatives && slot.alternatives.length > 1 ? (
-                    <fieldset className="sadhana-timer-setup__choices">
-                      <legend className="sadhana-timer-setup__label">
-                        {labels.chooseBlock ?? 'Выбор'}
-                      </legend>
-                      {slot.alternatives.map((alt) => (
-                        <label key={alt.blockId} className="sadhana-timer-setup__choice">
-                          <input
-                            type="radio"
-                            name={`sadhana-slot-${slot.slotIndex}`}
-                            value={alt.blockId}
-                            checked={slot.selectedBlockId === alt.blockId}
-                            onChange={() => onBlockChoiceChange?.(slot.slotIndex, alt.blockId)}
-                          />
-                          <span className="sadhana-timer-setup__choice-label">{alt.label}</span>
-                          {alt.description && (
-                            <span className="sadhana-timer-setup__choice-desc">{alt.description}</span>
-                          )}
-                        </label>
-                      ))}
-                    </fieldset>
-                  ) : (
-                    <span className="sadhana-timer-setup__label">{slot.label}</span>
-                  )}
-                  {slot.phaseCount > 1 && (
-                    <span className="sadhana-timer-setup__subphases">
-                      {slotPhases.map((p) => p.label).join(' → ')}
+              displayNum += 1;
+
+              return (
+                <li
+                  key={`slot-${slot.slotIndex}`}
+                  className={slot.alternatives ? 'sadhana-timer-setup__item--choice' : undefined}
+                >
+                  <span className="sadhana-timer-setup__num">{displayNum}</span>
+                  <div className="sadhana-timer-setup__body">
+                    {slot.alternatives && slot.alternatives.length > 1 ? (
+                      <AlternativeSwipePicker
+                        layout="compact"
+                        durationLabel={slotSec != null ? formatPhaseDuration(slotSec) : '…'}
+                        alternatives={slot.alternatives}
+                        selectedBlockId={slot.selectedBlockId}
+                        onChange={(blockId) =>
+                          onBlockChoiceChange?.(
+                            slot.choicesPracticeId ?? choicesPracticeId ?? '',
+                            slot.choicesSlotIndex ?? slot.slotIndex,
+                            blockId,
+                          )
+                        }
+                        swipeHint={labels.swipeHint}
+                        counterLabel={labels.alternativeOf
+                          .replace('{current}', String(
+                            slot.alternatives.findIndex((a) => a.blockId === slot.selectedBlockId) + 1 || 1,
+                          ))
+                          .replace('{total}', String(slot.alternatives.length))}
+                      />
+                    ) : (
+                      <span className="sadhana-timer-setup__label">{slot.label}</span>
+                    )}
+                    {slot.phaseCount > 1 && (
+                      <span className="sadhana-timer-setup__subphases">
+                        {slotPhases.map((p) => p.label).join(' → ')}
+                      </span>
+                    )}
+                  </div>
+                  {!slot.alternatives && (
+                    <span className="sadhana-timer-setup__dur">
+                      {slotSec != null ? formatPhaseDuration(slotSec) : '…'}
                     </span>
                   )}
-                </div>
-                <span className="sadhana-timer-setup__dur">
-                  {slotSec != null ? formatPhaseDuration(slotSec) : '…'}
-                </span>
-                {debugMode && flags && (
-                  <span className="sadhana-debug-audio" title="main / start / end">
-                    {[flags.main ? 'M' : '·', flags.starting ? 'S' : '·', flags.finishing ? 'E' : '·'].join('')}
-                  </span>
-                )}
-              </li>
-            );
-          });
+                </li>
+              );
+            });
           })()}
         </ol>
         <p className="sadhana-timer-setup__total text-muted">
@@ -510,127 +585,77 @@ export function SadhanaPhaseTimer({
         <button type="button" className="btn-primary timer-start-btn" onClick={start}>
           {labels.start}
         </button>
+        </div>
       </div>
     );
   }
 
   if (!currentPhase) return null;
 
-  const audioFlags = phaseAudioFlags(currentPhase);
-
   return (
-    <div className={`sadhana-timer-active${debugMode ? ' sadhana-timer-active--debug' : ''}`}>
-      {debugMode && (
-        <p className="sadhana-debug-banner" role="status">
-          {labels.debugHint.replace('{sec}', String(SADHANA_DEBUG_PHASE_CAP_SEC))}
-        </p>
-      )}
+    <div className="sadhana-timer-run" aria-live="polite">
       <audio ref={startingAudioRef} preload="auto" />
       <audio ref={phaseAudioRef} preload="auto" />
       <audio ref={finishingAudioRef} preload="auto" />
-      <p className="sadhana-timer-active__phase-meta">
-        {labels.phaseOf.replace('{current}', String(phaseIndex + 1)).replace('{total}', String(phases.length))}
+      <div className="sadhana-timer-run__top-spacer" aria-hidden />
+      <p className="sadhana-timer-run__phase-time">
+        {targetSeconds == null ? '…' : formatTime(remaining)}
       </p>
-      <p className="sadhana-timer-active__phase-name">{currentPhase.label}</p>
-      {debugMode && (
-        <p className="sadhana-debug-audio sadhana-debug-audio--active">
-          <span className={audioFlags.main ? 'sadhana-debug-audio--on' : ''}>
-            {labels.debugAudioMain}
-          </span>
-          <span className={audioFlags.starting ? 'sadhana-debug-audio--on' : ''}>
-            {labels.debugAudioStart}
-          </span>
-          <span className={audioFlags.finishing ? 'sadhana-debug-audio--on' : ''}>
-            {labels.debugAudioEnd}
-          </span>
-        </p>
-      )}
-      <div className="sadhana-timer-active__phase-nav">
-        <button
-          type="button"
-          className="btn-secondary sadhana-timer-active__phase-nav-btn"
-          disabled={phaseIndex === 0}
-          onClick={() => goToPhase(phaseIndex - 1)}
-          aria-label={labels.prevPhase}
+      <div className="sadhana-timer-run__below">
+        <p className="sadhana-timer-run__total-time">{formatTime(totalRemaining)}</p>
+        <div
+          className="sadhana-timer-run__phases"
+          {...phaseSwipe}
+          role="group"
+          aria-label={`${labels.prevPhase} / ${labels.nextPhase}`}
         >
-          ← {labels.prevPhase}
-        </button>
-        <button
-          type="button"
-          className="btn-secondary sadhana-timer-active__phase-nav-btn"
-          disabled={phaseIndex >= phases.length - 1}
-          onClick={() => goToPhase(phaseIndex + 1)}
-          aria-label={labels.nextPhase}
-        >
-          {labels.nextPhase} →
-        </button>
-      </div>
-      <div className="timer-ring-wrap" aria-live="polite">
-        <svg className="timer-ring" viewBox="0 0 200 200" role="img">
-          <circle className="timer-ring__track" cx="100" cy="100" r="88" />
-          <circle
-            className="timer-ring__progress"
-            cx="100"
-            cy="100"
-            r="88"
-            style={{ strokeDasharray: circumference, strokeDashoffset: dashOffset }}
-          />
-        </svg>
-        <div className="timer-ring__label">
-          <span className="timer-ring__main">{targetSeconds == null ? '…' : formatTime(remaining)}</span>
-          <span className="timer-ring__sub">{labels.remaining}</span>
+          <p className="sadhana-timer-run__phase-adj">{prevPhase?.label ?? '\u00A0'}</p>
+          <p className="sadhana-timer-run__phase-current">{currentPhase.label}</p>
+          <p className="sadhana-timer-run__phase-adj">{nextPhase?.label ?? '\u00A0'}</p>
         </div>
-      </div>
-      <ul className="sadhana-timer-active__steps">
-        {phases.map((phase, i) => (
-          <li
-            key={phase.id}
-            className={
-              i === phaseIndex
-                ? 'sadhana-timer-active__step--current'
-                : i < phaseIndex
-                  ? 'sadhana-timer-active__step--done'
-                  : ''
-            }
-          >
-            {phase.label}
-          </li>
-        ))}
-      </ul>
-      <div className="timer-active__controls">
-        {debugMode && (
+        {!focusMode && (
+          <div className="sadhana-timer-run__controls">
+          {running ? (
+            <button
+              type="button"
+              className="btn-secondary sadhana-timer-run__play-btn"
+              onClick={pause}
+              aria-label={labels.pause}
+            >
+              <PauseIcon />
+            </button>
+          ) : progress > 0 && phaseIndex < phases.length ? (
+            <button
+              type="button"
+              className="btn-primary sadhana-timer-run__play-btn"
+              onClick={resume}
+              aria-label={labels.resume}
+            >
+              <PlayIcon />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-primary sadhana-timer-run__play-btn"
+              onClick={start}
+              aria-label={labels.start}
+            >
+              <PlayIcon />
+            </button>
+          )}
           <button
             type="button"
-            className="btn-secondary sadhana-debug-skip"
-            disabled={phaseIndex >= phases.length - 1}
-            onClick={() => goToPhase(phaseIndex + 1)}
+            className="btn-secondary sadhana-timer-run__play-btn"
+            onClick={() => {
+              resetAll();
+              onRunningChange(false);
+            }}
+            aria-label={labels.restart}
           >
-            {labels.debugSkip}
+            <RestartIcon />
           </button>
+          </div>
         )}
-        {running ? (
-          <button type="button" className="btn-secondary" onClick={pause}>
-            {labels.pause}
-          </button>
-        ) : progress > 0 && phaseIndex < phases.length ? (
-          <button type="button" className="btn-primary" onClick={resume}>
-            {labels.resume}
-          </button>
-        ) : (
-          <button type="button" className="btn-primary" onClick={start}>
-            {labels.start}
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn-secondary"
-          onClick={() => {
-            resetAll();
-            onRunningChange(false);
-          }}
-        >
-          {labels.restart}
-        </button>
       </div>
     </div>
   );

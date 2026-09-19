@@ -1,0 +1,214 @@
+.alt-swipe {
+  touch-action: pan-y;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+  background: color-mix(in srgb, var(--color-surface-alt) 88%, transparent);
+  box-shadow: var(--shadow-inset-highlight);
+}
+
+.alt-swipe__viewport {
+  overflow: hidden;
+  width: 100%;
+}
+
+.alt-swipe__track {
+  display: flex;
+  width: 100%;
+  transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+
+.alt-swipe__slide {
+  flex: 0 0 100%;
+  min-width: 100%;
+  box-sizing: border-box;
+}
+
+.alt-swipe--compact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface-alt) 88%, transparent);
+  box-shadow: var(--shadow-inset-highlight);
+}
+
+.alt-swipe__toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 1.25rem;
+}
+
+.alt-swipe--compact .alt-swipe__dots {
+  grid-column: 2;
+  margin: 0;
+  gap: 8px;
+  justify-content: center;
+}
+
+.alt-swipe--compact .alt-swipe__dur {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.alt-swipe--compact .alt-swipe__dot {
+  width: 8px;
+  height: 8px;
+}
+
+.alt-swipe__dur {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.alt-swipe--compact .alt-swipe__hint {
+  margin-top: var(--space-1);
+  font-size: calc(0.6rem * 1.15);
+  text-align: center;
+}
+
+.alt-swipe--compact .alt-swipe__hint--arrows {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  line-height: 1;
+}
+
+.alt-swipe--compact .alt-swipe__hint-text {
+  white-space: nowrap;
+}
+
+.alt-swipe__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.alt-swipe__nav {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  font-size: 1.25rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.alt-swipe__nav:active {
+  transform: scale(0.96);
+}
+
+.alt-swipe__counter {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.alt-swipe__label {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.alt-swipe__desc {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.35;
+}
+
+.alt-swipe__hint {
+  margin: var(--space-2) 0 0;
+  font-size: 0.65rem;
+  text-align: center;
+}
+
+.alt-swipe__hint-arrow {
+  flex-shrink: 0;
+  font-size: 1.125em;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-secondary);
+}
+
+.alt-swipe__hint-arrow--left {
+  animation: alt-swipe-hint-arrow-pulse-left 1.5s ease-in-out infinite;
+}
+
+.alt-swipe__hint-arrow--right {
+  animation: alt-swipe-hint-arrow-pulse-right 1.5s ease-in-out infinite;
+  animation-delay: 0.75s;
+}
+
+@keyframes alt-swipe-hint-arrow-pulse-left {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-3px);
+  }
+}
+
+@keyframes alt-swipe-hint-arrow-pulse-right {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(3px);
+  }
+}
+
+.alt-swipe__dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: var(--space-2);
+}
+
+.alt-swipe__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+  opacity: 0.45;
+}
+
+.alt-swipe__dot--active {
+  opacity: 1;
+  background: var(--color-secondary);
+  transform: scale(1.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alt-swipe__nav:active {
+    transform: none;
+  }
+
+  .alt-swipe__track {
+    transition: none;
+  }
+
+  .alt-swipe__hint-arrow {
+    animation: none;
+    opacity: 0.7;
+  }
+}

@@ -3,11 +3,25 @@
     {
       "id": "morning-short",
       "title": "Короткая утренняя садхана",
+      "alternatives": [
+        { "id": "morning-short-guruji", "label": "Короткая утренняя садхана с Гуруджи" },
+        { "id": "morning-short-bells", "label": "Короткая утренняя садхана с колокольчиками" }
+      ]
+    },
+    {
+      "id": "morning-short-guruji",
+      "hidden": true,
+      "title": "Короткая утренняя садхана",
       "description": "Сударшан крия - сахадж - тишина - надишодхана пранаяма",
       "phases": [
         { "id": "lets-start" },
         { "id": "smile" },
-        { "alternatives": ["kriya", "kriya-chakra"] },
+        {
+          "alternatives": [
+            { "id": "kriya-guruji", "label": "Сударшан Крия" },
+            { "id": "kriya-chakra-guruji", "label": "Сударшан-Чакра Крия", "description": "Крия + 5 минут тишины" }
+          ]
+        },
         { "id": "sahaj" },
         { "id": "silence-8-minutes" },
         { "id": "lie-down", "durationSeconds": 60 },
@@ -15,6 +29,26 @@
         { "id": "silence", "durationSeconds": 180 },
         { "id": "nadi-shodhana-pranayam" },
         { "id": "finished" }
+      ]
+    },
+    {
+      "id": "morning-short-bells",
+      "hidden": true,
+      "title": "Короткая утренняя садхана",
+      "description": "Сударшан крия - сахадж - тишина - надишодхана пранаяма",
+      "phases": [
+        {
+          "alternatives": [
+            { "id": "kriya-bells", "label": "Сударшан Крия с колокольчиками" },
+            { "id": "kriya-chakra-bells", "label": "Сударшан-Чакра Крия с колокольчиками", "description": "Крия + 5 минут тишины" }
+          ]
+        },
+        { "id": "sahaj" },
+        { "id": "silence-8-minutes" },
+        { "id": "silence", "durationSeconds": 60 },
+        { "id": "samaveda-full" },
+        { "id": "silence", "durationSeconds": 180 },
+        { "id": "silence", "durationSeconds": 300 }
       ]
     },
     {
@@ -81,7 +115,7 @@
       "finishingAudioUrl": "/media/audio/bell.mp3"
     },
     {
-      "id": "kriya",
+      "id": "kriya-guruji",
       "title": "Сударшан Крия",
       "description": "Сударшан Крия 10 минут",
       "durationSeconds": 600,
@@ -89,16 +123,36 @@
       "finishingAudioUrl": "/media/audio/bell.mp3"
     },
     {
-      "id": "kriya-chakra",
+      "id": "kriya-bells",
+      "title": "Сударшан Крия с колокольчиками",
+      "description": "Сударшан Крия 10 минут с колокольчиками",
+      "durationSeconds": 600,
+      "audioUrl": "/media/audio/bell.mp3",
+      "finishingAudioUrl": "/media/audio/bell.mp3"
+    },
+    {
+      "id": "kriya-chakra-guruji",
       "title": "Сударшан-Чакра Крия",
       "description": "Сударшан-Чакра Крия 10 минут + 5 минут тишины ",
       "includes": {
         "blocks": [
-          "kriya",
+          "kriya-guruji",
           "silence"
         ]
       },
       "finishingAudioUrl": "/media/audio/bell.mp3"
+    },
+    {
+      "id": "kriya-chakra-bells",
+      "title": "Сударшан-Чакра Крия с колокольчиками",
+      "description": "Сударшан-Чакра Крия 10 минут + 5 минут тишины ",
+      "includes": {
+        "blocks": [
+          "kriya-bells",
+          "silence"
+        ]
+      },
+      "durationSeconds": 900
     },
     {
       "id":"sahaj",
@@ -106,6 +160,13 @@
       "description": "Сахадж самадхи медитация 20 минут",
       "durationSeconds": 1200,
       "audioUrl": "/media/audio/sahaj.mp3",
+      "finishingAudioUrl": "/media/audio/bell.mp3"
+    },
+    {
+      "id":"sahaj-bell",
+      "title": "Сахадж",
+      "description": "Сахадж самадхи медитация 20 минут",
+      "durationSeconds": 1200,
       "finishingAudioUrl": "/media/audio/bell.mp3"
     },
     {
@@ -135,6 +196,13 @@
       "durationSeconds": 300,
       "audioUrl": "/media/audio/nadi-shodhan.mp3",
       "finishingAudioUrl": "/media/audio/bell.mp3"
+    },
+    {
+      "id": "bell",
+      "title": "Колокольчик",
+      "description": "Колокольчик",
+      "durationSeconds": 300,
+      "audioUrl": "/media/audio/bell.mp3"
     },
     {
       "id":"finished",

@@ -2,9 +2,16 @@ import type {
   SadhanaBlock,
   SadhanaPhase,
   SadhanaPhaseAlternative,
+  SadhanaPhaseAlternativeRef,
   SadhanaPhaseSlot,
   SadhanaPractice,
 } from '@/types';
+
+export type NormalizedPhaseAlternative = {
+  blockId: string;
+  label?: string;
+  description?: string;
+};
 
 function blocksById(blocks: readonly SadhanaBlock[]): Record<string, SadhanaBlock> {
   return Object.fromEntries(blocks.map((b) => [b.id, b]));
@@ -40,21 +47,42 @@ function pickFinishingAudioUrl(...sources: Array<AudioFields | undefined>): stri
   return undefined;
 }
 
-export function getPhaseAlternativeIds(phase: SadhanaPhase): string[] | null {
+function refToAlternative(entry: SadhanaPhaseAlternativeRef): NormalizedPhaseAlternative {
+  if (typeof entry === 'string') return { blockId: entry };
+  return {
+    blockId: entry.id,
+    label: entry.label,
+    description: entry.description,
+  };
+}
+
+/** Альтернативы фазы с опциональными кастомными названиями. null — фиксированный блок. */
+export function normalizePhaseAlternatives(phase: SadhanaPhase): NormalizedPhaseAlternative[] | null {
   if (phase.alternatives?.length) {
-    const ids = [...phase.alternatives];
-    if (phase.id && !ids.includes(phase.id)) ids.unshift(phase.id);
-    return ids;
+    const items = phase.alternatives.map(refToAlternative);
+    const ids = items.map((item) => item.blockId);
+    if (phase.id && !ids.includes(phase.id)) {
+      items.unshift({ blockId: phase.id, label: phase.label });
+    }
+    return items.length > 1 ? items : null;
   }
   if (phase.altId) {
-    const ids = phase.id ? [phase.id] : [];
-    if (!ids.includes(phase.altId)) ids.push(phase.altId);
-    return ids.length > 1 ? ids : null;
+    const items: NormalizedPhaseAlternative[] = [];
+    if (phase.id) items.push({ blockId: phase.id, label: phase.label });
+    if (!items.some((item) => item.blockId === phase.altId)) {
+      items.push({ blockId: phase.altId! });
+    }
+    return items.length > 1 ? items : null;
   }
   return null;
 }
 
-function resolveBlockRef(phase: SadhanaPhase): string {
+export function getPhaseAlternativeIds(phase: SadhanaPhase): string[] | null {
+  const items = normalizePhaseAlternatives(phase);
+  return items?.map((item) => item.blockId) ?? null;
+}
+
+function resolveBlockRef(phase: SadhanaPhase): string | undefined {
   return phase.blockId ?? phase.preset ?? phase.id;
 }
 
@@ -123,18 +151,31 @@ export function expandBlockPhases(
   return [resolveSingleBlock(block, overrides)];
 }
 
+export type ResolveSadhanaContext = {
+  practicesById?: Record<string, SadhanaPractice>;
+  allChoices?: Record<string, Record<number, string>>;
+};
+
 function buildAlternativeMeta(
-  blockIds: string[],
+  items: NormalizedPhaseAlternative[],
   byId: Record<string, SadhanaBlock>,
+  practicesById?: Record<string, SadhanaPractice>,
 ): SadhanaPhaseAlternative[] {
-  return blockIds.map((blockId) => {
+  return items.map(({ blockId, label, description }) => {
     const block = byId[blockId];
+    const nested = practicesById?.[blockId];
     return {
       blockId,
-      label: block?.title ?? blockId,
-      description: block?.description,
+      label: label ?? nested?.title ?? block?.title ?? blockId,
+      description: description ?? nested?.description ?? block?.description,
     };
   });
+}
+
+export function practicesByIdFrom(
+  practices: readonly SadhanaPractice[],
+): Record<string, SadhanaPractice> {
+  return Object.fromEntries(practices.map((p) => [p.id, p]));
 }
 
 function slotDuration(
@@ -154,29 +195,90 @@ function slotDuration(
   return { durationSeconds: hasUnknown ? undefined : total, hasUnknown };
 }
 
+/** Слот для выбора корневого варианта practice (choices[practiceId][-1]). */
+export const SADHANA_VARIANT_SLOT = -1;
+
+function normalizePracticeAlternatives(
+  practice: SadhanaPractice,
+): NormalizedPhaseAlternative[] | null {
+  if (!practice.alternatives?.length) return null;
+  const items = practice.alternatives.map(refToAlternative);
+  return items.length > 1 ? items : null;
+}
+
 export interface ResolvedSadhanaPractice {
   phases: ResolvedSadhanaPhase[];
   slots: SadhanaPhaseSlot[];
+  practiceAlternatives?: SadhanaPhaseAlternative[];
+  selectedPracticeVariantId?: string;
 }
 
 export function resolveSadhanaPractice(
   practice: SadhanaPractice,
   blocks: readonly SadhanaBlock[] = [],
   blockChoices: Record<number, string> = {},
+  context: ResolveSadhanaContext = {},
 ): ResolvedSadhanaPractice {
   const byId = blocksById(blocks);
+  const { practicesById, allChoices } = context;
+  const practiceAltItems = normalizePracticeAlternatives(practice);
+
+  if (practiceAltItems) {
+    const selectedVariantId =
+      blockChoices[SADHANA_VARIANT_SLOT] || practiceAltItems[0]!.blockId;
+    const variantPractice = practicesById?.[selectedVariantId];
+    const practiceAlternatives = buildAlternativeMeta(practiceAltItems, byId, practicesById);
+
+    if (!variantPractice) {
+      return {
+        phases: [],
+        slots: [],
+        practiceAlternatives,
+        selectedPracticeVariantId: selectedVariantId,
+      };
+    }
+
+    const variantChoices = allChoices?.[selectedVariantId] ?? {};
+    const resolved = resolveSadhanaPhasesInner(
+      variantPractice,
+      blocks,
+      variantChoices,
+      context,
+    );
+
+    return {
+      ...resolved,
+      practiceAlternatives,
+      selectedPracticeVariantId: selectedVariantId,
+    };
+  }
+
+  return resolveSadhanaPhasesInner(practice, blocks, blockChoices, context);
+}
+
+function resolveSadhanaPhasesInner(
+  practice: SadhanaPractice,
+  blocks: readonly SadhanaBlock[],
+  blockChoices: Record<number, string>,
+  context: ResolveSadhanaContext,
+): ResolvedSadhanaPractice {
+  const byId = blocksById(blocks);
+  const { practicesById } = context;
   const phases: ResolvedSadhanaPhase[] = [];
   const slots: SadhanaPhaseSlot[] = [];
+  let displaySlotIndex = 0;
 
-  practice.phases.forEach((phase, slotIndex) => {
-    const altIds = getPhaseAlternativeIds(phase);
+  for (const [slotIndex, phase] of (practice.phases ?? []).entries()) {
+    const altItems = normalizePhaseAlternatives(phase);
+    const altIds = altItems?.map((item) => item.blockId);
     const selectedBlockId =
       (altIds && blockChoices[slotIndex]) || (altIds ? altIds[0]! : resolveBlockRef(phase));
+    if (!selectedBlockId) continue;
 
     const expanded = expandBlockPhases(selectedBlockId, byId, {
       ...phase,
       id: phase.id || selectedBlockId,
-    }).map((p) => ({ ...p, slotIndex }));
+    }).map((p) => ({ ...p, slotIndex: displaySlotIndex }));
 
     phases.push(...expanded);
 
@@ -187,15 +289,18 @@ export function resolveSadhanaPractice(
         : (byId[selectedBlockId]?.title ?? selectedBlockId);
 
     slots.push({
-      slotIndex,
+      slotIndex: displaySlotIndex,
       label: phase.label ?? primaryLabel,
       durationSeconds,
       hasUnknownDuration: hasUnknown,
-      alternatives: altIds ? buildAlternativeMeta(altIds, byId) : undefined,
+      alternatives: altItems ? buildAlternativeMeta(altItems, byId, practicesById) : undefined,
       selectedBlockId,
       phaseCount: expanded.length,
+      choicesPracticeId: practice.id,
+      choicesSlotIndex: slotIndex,
     });
-  });
+    displaySlotIndex += 1;
+  }
 
   return { phases, slots };
 }
@@ -204,16 +309,18 @@ export function resolveSadhanaPhases(
   practice: SadhanaPractice,
   blocks: readonly SadhanaBlock[] = [],
   blockChoices: Record<number, string> = {},
+  context: ResolveSadhanaContext = {},
 ): ResolvedSadhanaPhase[] {
-  return resolveSadhanaPractice(practice, blocks, blockChoices).phases;
+  return resolveSadhanaPractice(practice, blocks, blockChoices, context).phases;
 }
 
 export function sadhanaTotalSeconds(
   practice: SadhanaPractice,
   blocks: readonly SadhanaBlock[] = [],
   blockChoices: Record<number, string> = {},
+  context: ResolveSadhanaContext = {},
 ): { totalSeconds: number; hasUnknown: boolean } {
-  const { phases } = resolveSadhanaPractice(practice, blocks, blockChoices);
+  const { phases } = resolveSadhanaPractice(practice, blocks, blockChoices, context);
   let total = 0;
   let unknown = false;
   for (const p of phases) {
@@ -289,15 +396,27 @@ export function sadhanaPracticeMediaUrls(
 export function sadhanaPracticeAllMediaUrls(
   practice: SadhanaPractice,
   blocks: readonly SadhanaBlock[] = [],
+  context: ResolveSadhanaContext = {},
 ): string[] {
   const byId = blocksById(blocks);
+  const { practicesById } = context;
   const urls: string[] = [];
 
-  for (const phase of practice.phases) {
+  const practiceAlts = normalizePracticeAlternatives(practice);
+  if (practiceAlts) {
+    for (const { blockId } of practiceAlts) {
+      const nested = practicesById?.[blockId];
+      if (nested) urls.push(...sadhanaPracticeAllMediaUrls(nested, blocks, context));
+    }
+    return [...new Set(urls)];
+  }
+
+  for (const phase of practice.phases ?? []) {
     const altIds = getPhaseAlternativeIds(phase);
-    const blockIds = altIds ?? [resolveBlockRef(phase)];
-    for (const blockId of blockIds) {
-      urls.push(...collectBlockMediaUrls(blockId, byId));
+    const ref = resolveBlockRef(phase);
+    const refs: string[] = altIds ?? (ref ? [ref] : []);
+    for (const refId of refs) {
+      urls.push(...collectBlockMediaUrls(refId, byId));
     }
   }
 

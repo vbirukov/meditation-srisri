@@ -21,9 +21,13 @@ import { preferredVideoHeight, videoRenditionUrl } from '@/utils/connection';
 import { formatTime } from '@/utils/time';
 import { useSessionPanelTexture, textureStyle, withTexture } from '@/utils/textures';
 import { useSadhanaChoicesStore } from '@/store/sadhanaChoicesStore';
-import { resolveSadhanaPractice, sadhanaTotalSeconds } from '@/utils/sadhana';
+import {
+  practicesByIdFrom,
+  resolveSadhanaPractice,
+  SADHANA_VARIANT_SLOT,
+  sadhanaTotalSeconds,
+} from '@/utils/sadhana';
 import { acquireScreenWakeLock, useWakeLock } from '@/hooks/useWakeLock';
-import { useSadhanaDebug } from '@/hooks/useSadhanaDebug';
 import '@/styles/textured-surface.css';
 import './SessionScreen.css';
 
@@ -31,6 +35,7 @@ const meditations = meditationsData as Meditation[];
 const sadhanaCatalog = sadhanaData as unknown as SadhanaCatalog;
 const sadhanas = (sadhanaCatalog.practices ?? []) as SadhanaPractice[];
 const sadhanaBlocks = sadhanaCatalog.blocks ?? [];
+const sadhanasById = practicesByIdFrom(sadhanas);
 const EMPTY_BLOCK_CHOICES: Record<number, string> = {};
 
 export function SessionScreen() {
@@ -73,11 +78,8 @@ export function SessionScreen() {
 
   const customTrack = useCustomTrackStore((s) => s.track);
   const customPractices = useCustomPracticeStore((s) => s.practices);
-  const { debugMode, setDebugMode } = useSadhanaDebug(params);
-
   const sadhanaTimerLabels = useMemo(
     () => ({
-      phases: t('sadhana.phases'),
       total: t('sadhana.total'),
       start: t('timer.start'),
       pause: t('timer.pause'),
@@ -87,13 +89,8 @@ export function SessionScreen() {
       phaseOf: t('sadhana.phaseOf'),
       prevPhase: t('sadhana.prevPhase'),
       nextPhase: t('sadhana.nextPhase'),
-      debugMode: t('sadhana.debugMode'),
-      debugHint: t('sadhana.debugHint'),
-      debugSkip: t('sadhana.debugSkip'),
-      debugAudioMain: t('sadhana.debugAudioMain'),
-      debugAudioStart: t('sadhana.debugAudioStart'),
-      debugAudioEnd: t('sadhana.debugAudioEnd'),
-      chooseBlock: t('sadhana.chooseBlock'),
+      swipeHint: t('sadhana.swipeHint'),
+      alternativeOf: t('sadhana.alternativeOf'),
     }),
     [t],
   );
@@ -150,25 +147,37 @@ export function SessionScreen() {
   const meditation = meditations.find((m) => m.id === meditationId);
   const sadhana = sadhanas.find((s) => s.id === sadhanaId);
   const customPractice = customPractices.find((p) => p.id === customPracticeId);
+  const sadhanaAllChoices = useSadhanaChoicesStore((s) => s.choices);
   const sadhanaBlockChoices = useSadhanaChoicesStore((s) =>
     sadhanaId ? s.choices[sadhanaId] : undefined,
   ) ?? EMPTY_BLOCK_CHOICES;
   const setSadhanaBlockChoice = useSadhanaChoicesStore((s) => s.setChoice);
+  const resolveContext = useMemo(
+    () => ({ practicesById: sadhanasById, allChoices: sadhanaAllChoices }),
+    [sadhanaAllChoices],
+  );
 
   const resolvedSadhana = useMemo(
     () =>
       sadhana
-        ? resolveSadhanaPractice(sadhana, sadhanaBlocks, sadhanaBlockChoices)
+        ? resolveSadhanaPractice(sadhana, sadhanaBlocks, sadhanaBlockChoices, resolveContext)
         : null,
-    [sadhana, sadhanaBlockChoices],
+    [sadhana, sadhanaBlockChoices, resolveContext],
   );
   const resolvedSadhanaPhases = resolvedSadhana?.phases ?? null;
   const resolvedSadhanaSlots = resolvedSadhana?.slots;
 
   const onSadhanaBlockChoiceChange = useCallback(
-    (slotIndex: number, blockId: string) => {
+    (choicesPracticeId: string, choicesSlotIndex: number, blockId: string) => {
+      if (!choicesPracticeId) return;
+      setSadhanaBlockChoice(choicesPracticeId, choicesSlotIndex, blockId);
+    },
+    [setSadhanaBlockChoice],
+  );
+  const onSadhanaPracticeVariantChange = useCallback(
+    (variantId: string) => {
       if (!sadhanaId) return;
-      setSadhanaBlockChoice(sadhanaId, slotIndex, blockId);
+      setSadhanaBlockChoice(sadhanaId, SADHANA_VARIANT_SLOT, variantId);
     },
     [sadhanaId, setSadhanaBlockChoice],
   );
@@ -420,6 +429,11 @@ export function SessionScreen() {
             : meditation?.title;
 
   const panelTexture = useSessionPanelTexture();
+  const sadhanaRun =
+    !setup &&
+    ((mode === 'sadhana' && Boolean(resolvedSadhanaPhases?.length)) ||
+      (mode === 'custom-practice' &&
+        Boolean(resolvedCustomPhases?.length)));
   const isGuidedVideo = mode === 'guided' && meditation?.type === 'video';
   const guidedVideoSrc = useMemo(() => {
     if (!meditation?.mediaUrl) return '';
@@ -436,24 +450,26 @@ export function SessionScreen() {
 
   return (
     <div
-      className={`screen session-screen ${focusMode ? 'session-screen--focus' : ''}`}
+      className={`screen session-screen ${focusMode ? 'session-screen--focus' : ''} ${sadhanaRun ? 'session-screen--sadhana-run' : ''}`}
       onClick={toggleFocus}
       role="presentation"
     >
-      <VideoBackground
-        scene="session"
-        overlay={0.44}
-        blur={1}
-        variant="session"
-        staticOnly={isGuidedVideo}
-      />
+      {!sadhanaRun && (
+        <VideoBackground
+          scene="session"
+          overlay={0.44}
+          blur={1}
+          variant="session"
+          staticOnly={isGuidedVideo}
+        />
+      )}
       {!focusMode && <Header showBack onBack={handleBack} transparent />}
 
       <div
         className="screen-content session-screen__content"
         onClick={(e) => e.stopPropagation()}
       >
-        {!focusMode && (
+        {!focusMode && !sadhanaRun && (
           <div
             className={withTexture(
               'session-screen__chrome glass-panel',
@@ -476,7 +492,7 @@ export function SessionScreen() {
           </div>
         )}
 
-        {focusMode && (
+        {focusMode && !sadhanaRun && (
           <div className="session-screen__focus-timer glass-panel" aria-live="polite">
             {formatTime(remaining)}
           </div>
@@ -518,12 +534,11 @@ export function SessionScreen() {
               running={timerRunning}
               onRunningChange={onTimerRunningChange}
               setupMode={setup}
+              focusMode={focusMode}
               initialPhaseIndex={sadhanaPhaseIndex}
               initialPhaseProgress={sadhanaPhaseProgress}
               initialRunning={storedTimerRunning}
               onPhaseStateChange={onSadhanaPhaseStateChange}
-              debugMode={debugMode}
-              onDebugModeChange={setDebugMode}
               onTotalDurationChange={(totalSeconds) => setTargetDuration(totalSeconds)}
               labels={sadhanaTimerLabels}
             />
@@ -533,17 +548,20 @@ export function SessionScreen() {
           <SadhanaPhaseTimer
             phases={resolvedSadhanaPhases}
             slots={resolvedSadhanaSlots}
+            choicesPracticeId={sadhanaId}
+            practiceAlternatives={resolvedSadhana?.practiceAlternatives}
+            selectedPracticeVariantId={resolvedSadhana?.selectedPracticeVariantId}
+            onPracticeVariantChange={onSadhanaPracticeVariantChange}
             onBlockChoiceChange={onSadhanaBlockChoiceChange}
             onComplete={handleComplete}
             running={timerRunning}
             onRunningChange={onTimerRunningChange}
             setupMode={setup}
+            focusMode={focusMode}
             initialPhaseIndex={sadhanaPhaseIndex}
             initialPhaseProgress={sadhanaPhaseProgress}
             initialRunning={storedTimerRunning}
             onPhaseStateChange={onSadhanaPhaseStateChange}
-            debugMode={debugMode}
-            onDebugModeChange={setDebugMode}
             onTotalDurationChange={(totalSeconds) => setTargetDuration(totalSeconds)}
             labels={sadhanaTimerLabels}
           />

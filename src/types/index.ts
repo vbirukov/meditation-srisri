@@ -20,8 +20,18 @@ export type SessionMode = 'guided' | 'timer' | 'custom' | 'sadhana' | 'custom-pr
 
 export type PracticeTab = 'meditations' | 'sadhana';
 
+/** id блока или объект с кастомным названием для UI. */
+export type SadhanaPhaseAlternativeRef =
+  | string
+  | {
+      id: string;
+      /** Название альтернативы на экране выбора (иначе title блока). */
+      label?: string;
+      description?: string;
+    };
+
 export interface SadhanaPhase {
-  id: string;
+  id?: string;
   label?: string;
   durationSeconds?: number;
   audioUrl?: string;
@@ -36,7 +46,7 @@ export interface SadhanaPhase {
   blockId?: string;
   preset?: string;
   /** Альтернативные блоки — пользователь выбирает один (первый — по умолчанию). */
-  alternatives?: string[];
+  alternatives?: SadhanaPhaseAlternativeRef[];
   /** @deprecated используйте `alternatives` */
   altId?: string;
 }
@@ -45,7 +55,11 @@ export interface SadhanaPractice {
   id: string;
   title: string;
   description?: string;
-  phases: SadhanaPhase[];
+  /** Не показывать в хабе — только как вариант другой practice. */
+  hidden?: boolean;
+  /** Варианты всей садханы — свайп на setup-экране, id других practice. */
+  alternatives?: SadhanaPhaseAlternativeRef[];
+  phases?: SadhanaPhase[];
 }
 
 export interface SadhanaBlockIncludes {
@@ -80,6 +94,9 @@ export interface SadhanaPhaseSlot {
   alternatives?: SadhanaPhaseAlternative[];
   selectedBlockId: string;
   phaseCount: number;
+  /** Куда писать выбор альтернативы (practiceId + slot в её phases). */
+  choicesPracticeId?: string;
+  choicesSlotIndex?: number;
 }
 
 export interface SadhanaCatalog {

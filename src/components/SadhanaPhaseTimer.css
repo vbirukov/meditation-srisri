@@ -1,12 +1,92 @@
 .sadhana-timer-setup {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 0;
   width: 100%;
   max-width: 360px;
   padding: var(--space-6) var(--space-5);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-elevated), var(--shadow-inset-highlight);
+  overflow: hidden;
+}
+
+.sadhana-timer-setup--has-variant {
+  padding: 0;
+}
+
+.sadhana-timer-setup__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5);
+}
+
+.sadhana-timer-setup--has-variant .sadhana-timer-setup__inner {
+  touch-action: pan-y;
+}
+
+.sadhana-timer-setup__variant {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  background: color-mix(in srgb, var(--color-surface-alt) 92%, transparent);
+  box-shadow: none;
+}
+
+.sadhana-timer-setup__variant .alt-swipe__dots {
+  order: 0;
+  gap: 12px;
+  margin: 0;
+}
+
+.sadhana-timer-setup__variant .alt-swipe__header {
+  display: none;
+}
+
+.sadhana-timer-setup__variant .alt-swipe__hint {
+  order: 1;
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+.sadhana-timer-setup__variant .alt-swipe__hint--arrows {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: calc(var(--font-size-xs) * 1.15);
+  line-height: 1;
+}
+
+.sadhana-timer-setup__variant .alt-swipe__hint-text {
+  white-space: nowrap;
+}
+
+.sadhana-timer-setup__variant .alt-swipe__hint-arrow {
+  font-size: calc(1.125em * 1.15);
+}
+
+.sadhana-timer-setup__variant .alt-swipe__viewport {
+  order: 2;
+}
+
+.sadhana-timer-setup__variant .alt-swipe__label {
+  font-size: var(--font-size-lg);
+  line-height: 1.25;
+}
+
+.sadhana-timer-setup__variant .alt-swipe__desc {
+  font-size: var(--font-size-sm);
+  margin-top: var(--space-2);
+}
+
+.sadhana-timer-setup__variant .alt-swipe__dot {
+  width: 12px;
+  height: 12px;
 }
 
 .sadhana-timer-setup__list {
@@ -27,6 +107,7 @@
 }
 
 .sadhana-timer-setup__item--choice {
+  grid-template-columns: 1.5rem 1fr;
   align-items: start;
 }
 
@@ -35,43 +116,6 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-}
-
-.sadhana-timer-setup__choices {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.sadhana-timer-setup__choices legend {
-  padding: 0;
-  margin-bottom: var(--space-1);
-}
-
-.sadhana-timer-setup__choice {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-2);
-  align-items: start;
-  cursor: pointer;
-}
-
-.sadhana-timer-setup__choice input {
-  margin-top: 0.15rem;
-}
-
-.sadhana-timer-setup__choice-label {
-  font-weight: 600;
-}
-
-.sadhana-timer-setup__choice-desc {
-  grid-column: 2;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  line-height: 1.35;
 }
 
 .sadhana-timer-setup__subphases {
@@ -94,161 +138,122 @@
   text-align: center;
 }
 
-.sadhana-timer-active {
+.sadhana-timer-run {
   width: 100%;
-  max-width: 360px;
+  max-width: 28rem;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-4);
+  color: #fff;
+  user-select: none;
+}
+
+.sadhana-timer-run__top-spacer,
+.sadhana-timer-run__below {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.sadhana-timer-run__below {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.sadhana-timer-run__phase-time {
+  margin: 0;
+  font-size: clamp(4rem, 18vw, 7rem);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.sadhana-timer-run__total-time {
+  margin: var(--space-3) 0 0;
+  width: 100%;
   text-align: center;
+  font-size: clamp(1.125rem, 4vw, 1.5rem);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.45);
 }
 
-.sadhana-timer-active__phase-meta {
-  margin: 0 0 var(--space-2);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  font-weight: 600;
-  color: var(--color-secondary);
+.sadhana-timer-run__phases {
+  margin-top: clamp(var(--space-8), 12vh, var(--space-12));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
 }
 
-.sadhana-timer-active__phase-name {
-  margin: 0 0 var(--space-4);
-  font-size: var(--font-size-lg);
-  font-weight: 600;
-  line-height: 1.25;
+.sadhana-timer-run__phases:active {
+  cursor: grabbing;
+}
+
+.sadhana-timer-run__phase-adj {
+  margin: 0;
+  font-size: clamp(0.875rem, 3vw, 1rem);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.28);
+  text-align: center;
   text-wrap: balance;
+  min-height: 1.25em;
 }
 
-.sadhana-timer-active__phase-nav {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-
-.sadhana-timer-active__phase-nav-btn {
-  min-height: 2.75rem;
-  padding-inline: var(--space-3);
-  font-size: var(--font-size-xs);
+.sadhana-timer-run__phase-current {
+  margin: var(--space-1) 0;
+  font-size: clamp(1.4rem, 4.8vw, 2rem);
   font-weight: 600;
-  border-radius: var(--radius-pill);
-  transition: transform var(--transition-fast), opacity var(--transition-fast);
+  color: #fff;
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.2;
 }
 
-.sadhana-timer-active__phase-nav-btn:not(:disabled):active {
-  transform: scale(0.97);
-}
-
-.sadhana-timer-active__phase-nav-btn:disabled {
-  opacity: 0.35;
-}
-
-.sadhana-timer-active__steps {
-  list-style: none;
-  margin: var(--space-4) 0;
-  padding: 0;
+.sadhana-timer-run__controls {
+  margin-top: auto;
+  margin-bottom: 100px;
+  padding-top: var(--space-8);
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: var(--space-2);
-}
-
-.sadhana-timer-active__steps li {
-  font-size: var(--font-size-xs);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-muted);
-  color: var(--color-text-faint);
-  border: 1px solid transparent;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.sadhana-timer-active__step--current {
-  background: var(--color-primary-soft);
-  color: var(--color-text);
-  font-weight: 600;
-  border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
-  box-shadow: var(--shadow-inset-highlight);
-}
-
-.sadhana-timer-active__step--done {
-  background: var(--color-green-soft);
-  color: var(--color-green);
-  border-color: color-mix(in srgb, var(--color-green) 25%, transparent);
-}
-
-.sadhana-debug-banner {
-  margin: 0 0 var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, #c45c26 18%, var(--color-surface));
-  border: 1px dashed #c45c26;
-  font-size: var(--font-size-xs);
-  color: var(--color-text);
-  text-align: left;
-}
-
-.sadhana-debug-toggle {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-
-.sadhana-debug-toggle input {
-  margin-top: 2px;
-}
-
-.sadhana-debug-audio {
-  font-size: 0.65rem;
-  letter-spacing: 0.04em;
-  color: var(--color-text-faint);
-  font-family: ui-monospace, monospace;
-}
-
-.sadhana-timer-setup__list--debug li {
-  grid-template-columns: 1.5rem 1fr auto auto;
-}
-
-.sadhana-debug-audio--active {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
-  font-size: var(--font-size-xs);
-}
-
-.sadhana-debug-audio--active span {
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-muted);
-  opacity: 0.45;
-}
-
-.sadhana-debug-audio--on {
-  opacity: 1;
-  background: var(--color-secondary-soft);
-  color: var(--color-secondary);
-  font-weight: 600;
-}
-
-.sadhana-debug-skip {
-  grid-column: 1 / -1;
+  gap: calc(var(--space-5) * 1.1 + 30px);
   width: 100%;
 }
 
-.sadhana-timer-active--debug .timer-active__controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.sadhana-timer-run__controls .btn-primary,
+.sadhana-timer-run__controls .btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
 }
 
-.sadhana-timer-active--debug .timer-active__controls .btn-primary,
-.sadhana-timer-active--debug .timer-active__controls .btn-secondary {
-  flex: 1 1 calc(50% - var(--space-2));
+.sadhana-timer-run__controls .btn-primary {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.sadhana-timer-run__play-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 6rem;
+  height: 6rem;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.sadhana-timer-run__icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: block;
 }

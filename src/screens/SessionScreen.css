@@ -97,6 +97,19 @@
   justify-content: center;
 }
 
+.session-screen--sadhana-run {
+  background: #000;
+}
+
+.session-screen--sadhana-run .session-screen__content {
+  flex: 1;
+  min-height: 0;
+}
+
+.session-screen--sadhana-run.session-screen--focus .session-screen__hint {
+  display: none;
+}
+
 .session-screen__focus-timer {
   font-size: var(--font-size-2xl);
   font-weight: 300;

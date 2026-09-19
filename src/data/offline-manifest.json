@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-19T12:40:47.073Z",
+  "generatedAt": "2026-09-19T19:26:50.879Z",
   "precacheUrls": [
     "/media/audio/bell.mp3",
     "/media/audio/smile.mp3",
@@ -39,6 +39,11 @@
   "practices": [
     {
       "id": "morning-short",
+      "urls": [],
+      "offlineReady": true
+    },
+    {
+      "id": "morning-short-guruji",
       "urls": [
         "/media/audio/lets-start.mp3",
         "/media/audio/smile-on-your-face.mp3",
@@ -48,6 +53,15 @@
         "/media/audio/samaveda-short.mp3",
         "/media/audio/nadi-shodhan.mp3",
         "/media/audio/we-finished.mp3"
+      ],
+      "offlineReady": true
+    },
+    {
+      "id": "morning-short-bells",
+      "urls": [
+        "/media/audio/sahaj.mp3",
+        "/media/audio/bell.mp3",
+        "/media/audio/samaveda.mp3"
       ],
       "offlineReady": true
     },
@@ -84,6 +98,8 @@
   ],
   "offlineReadyPracticeIds": [
     "morning-short",
+    "morning-short-guruji",
+    "morning-short-bells",
     "sanyam-short",
     "sanyam-full"
   ]

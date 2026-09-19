@@ -33,7 +33,7 @@ import {
   customPracticeTotalSeconds,
   listSavedCustomPractices,
 } from '@/utils/customPractice';
-import { sadhanaTotalSeconds } from '@/utils/sadhana';
+import { resolveSadhanaPractice, sadhanaTotalSeconds } from '@/utils/sadhana';
 import { useCustomPracticeStore } from '@/store/customPracticeStore';
 import { splitRecent } from '@/utils/recentPractice';
 import { getStreakView } from '@/utils/practiceStats';
@@ -53,6 +53,7 @@ const meditations = meditationsData as Meditation[];
 const sadhanaCatalog = sadhanaData as unknown as SadhanaCatalog;
 const sadhanas = (sadhanaCatalog.practices ?? []) as SadhanaPractice[];
 const sadhanaBlocks = sadhanaCatalog.blocks ?? [];
+const sadhanaResolveContext = { practicesById: Object.fromEntries(sadhanas.map((p) => [p.id, p])) };
 const DEFAULT_TIMER_SECONDS = 600;
 const CONTENT_LANG_KEY = 'meditate-content-lang';
 
@@ -214,7 +215,7 @@ export function PracticeHubScreen() {
     online ? list : list.filter((m) => m.isOfflinePrecached && isMeditationAvailable(m.id));
 
   const visibleSadhanas = (list: SadhanaPractice[]) =>
-    online ? list : list.filter((p) => isSadhanaAvailable(p.id));
+    (online ? list : list.filter((p) => isSadhanaAvailable(p.id))).filter((p) => !p.hidden);
 
   const visibleAudio = visible(audio);
   const visibleVideo = visible(video);
@@ -371,6 +372,7 @@ export function PracticeHubScreen() {
               <SadhanaCard
                 practice={potw.sadhana}
                 blocks={sadhanaBlocks}
+                resolveContext={sadhanaResolveContext}
                 textureUrl={pageTextures['sadhana-card']}
                 onSelect={startSadhana}
                 offlineUnavailable={!online && !isSadhanaAvailable(potw.sadhana.id)}
@@ -476,7 +478,13 @@ export function PracticeHubScreen() {
               meta={t('hub.phasesCount').replace(
                 '{count}',
                 String(
-                  sadhanaRecentCustom?.phases.length ?? sadhanaSplit.recent!.phases.length,
+                  sadhanaRecentCustom?.phases?.length ??
+                    resolveSadhanaPractice(
+                      sadhanaSplit.recent!,
+                      sadhanaBlocks,
+                      {},
+                      sadhanaResolveContext,
+                    ).slots.length,
                 ),
               )}
               cta={t('hub.continue')}
@@ -602,6 +610,7 @@ export function PracticeHubScreen() {
                   onDelete={deleteCustomPractice}
                   textureUrl={pageTextures['sadhana-card']}
                   blocks={sadhanaBlocks}
+                  resolveContext={sadhanaResolveContext}
                   badgeLabel={t('customPractice.badge')}
                   offlineUnavailable={!online && !isCustomPracticeAvailable(practice.id)}
                   offlineLabel={offlineLabel}
@@ -614,6 +623,7 @@ export function PracticeHubScreen() {
                   onSelect={startSadhana}
                   textureUrl={pageTextures['sadhana-card']}
                   blocks={sadhanaBlocks}
+                  resolveContext={sadhanaResolveContext}
                   offlineUnavailable={!online && !isSadhanaAvailable(practice.id)}
                   offlineLabel={offlineLabel}
                 />

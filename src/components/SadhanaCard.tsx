@@ -2,7 +2,12 @@ import { useCallback, useRef, useState } from 'react';
 import type { SadhanaBlock, SadhanaPractice } from '@/types';
 import { CardCornerTexture } from '@/components/CardCornerTexture';
 import { useT } from '@/i18n';
-import { formatPhaseDuration, resolveSadhanaPractice, sadhanaTotalSeconds } from '@/utils/sadhana';
+import {
+  formatPhaseDuration,
+  resolveSadhanaPractice,
+  sadhanaTotalSeconds,
+  type ResolveSadhanaContext,
+} from '@/utils/sadhana';
 import '@/styles/textured-surface.css';
 import './SadhanaCard.css';
 
@@ -22,6 +27,7 @@ interface SadhanaCardProps {
   expanded?: boolean;
   textureUrl?: string;
   blocks?: readonly SadhanaBlock[];
+  resolveContext?: ResolveSadhanaContext;
   badgeLabel?: string;
   offlineUnavailable?: boolean;
   offlineLabel?: string;
@@ -35,6 +41,7 @@ export function SadhanaCard({
   expanded = false,
   textureUrl,
   blocks = [],
+  resolveContext,
   badgeLabel,
   offlineUnavailable = false,
   offlineLabel,
@@ -52,8 +59,8 @@ export function SadhanaCard({
     axis: 'x' | 'y' | null;
   } | null>(null);
 
-  const resolved = resolveSadhanaPractice(practice, blocks);
-  const total = sadhanaTotalSeconds(practice, blocks);
+  const resolved = resolveSadhanaPractice(practice, blocks, {}, resolveContext);
+  const total = sadhanaTotalSeconds(practice, blocks, {}, resolveContext);
   const phaseCount = resolved.slots.length;
   const phasesBadge = t('hub.phasesCount').replace('{count}', String(phaseCount));
   const totalLabel = total.hasUnknown

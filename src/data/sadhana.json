@@ -43,12 +43,12 @@
             { "id": "kriya-chakra-bells", "label": "Сударшан-Чакра Крия с колокольчиками", "description": "Крия + 5 минут тишины" }
           ]
         },
-        { "id": "sahaj" },
-        { "id": "silence-8-minutes" },
-        { "id": "silence", "durationSeconds": 60 },
-        { "id": "samaveda-full" },
-        { "id": "silence", "durationSeconds": 180 },
-        { "id": "silence", "durationSeconds": 300 }
+        { "id": "sahaj", "title": "Сахадж" },
+        { "id": "silence-8-minutes", "title": "Саньям (сутры)" },
+        { "id": "silence", "durationSeconds": 60, "title": "Лечь" },
+        { "id": "samaveda-full", "title": "Самаведы" },
+        { "id": "silence", "durationSeconds": 180, "title": "Отдых" },
+        { "id": "silence", "durationSeconds": 300, "title": "Нади шодхана" }
       ]
     },
     {

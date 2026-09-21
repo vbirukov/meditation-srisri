@@ -32,7 +32,10 @@ export type SadhanaPhaseAlternativeRef =
 
 export interface SadhanaPhase {
   id?: string;
+  /** Кастомное название в списке фаз (alias: `title`). */
   label?: string;
+  /** Alias для `label` в practice.phases JSON. */
+  title?: string;
   durationSeconds?: number;
   audioUrl?: string;
   /** Основной трек фазы (alias в JSON: `startAudioUrl`) */

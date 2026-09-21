@@ -101,6 +101,51 @@ describe('sadhana phase resolve with alternatives', () => {
     expect(picked.practiceAlternatives).toBeDefined();
   });
 
+  it('uses phase title alias for slot label over block title', () => {
+    const silenceBlocks: SadhanaBlock[] = [
+      { id: 'silence', title: 'Тишина', durationSeconds: 300 },
+      { id: 'silence-8-minutes', title: 'Тишина', durationSeconds: 480 },
+      { id: 'sahaj', title: 'Сахадж', durationSeconds: 1200 },
+    ];
+    const bells: SadhanaPractice = {
+      id: 'bells',
+      title: 'Bells',
+      phases: [
+        { id: 'sahaj', title: 'Сахадж' },
+        { id: 'silence-8-minutes', title: 'Саньям (сутры)' },
+        { id: 'silence', durationSeconds: 60, title: 'Лечь' },
+      ],
+    };
+    const { slots } = resolveSadhanaPractice(bells, silenceBlocks);
+    expect(slots.map((s) => s.label)).toEqual(['Сахадж', 'Саньям (сутры)', 'Лечь']);
+  });
+
+  it('uses phase title override instead of block title', () => {
+    const silence: SadhanaBlock = {
+      id: 'silence',
+      title: 'Тишина',
+      durationSeconds: 300,
+    };
+    const custom: SadhanaPractice = {
+      id: 'custom',
+      title: 'Custom',
+      phases: [
+        { id: 'silence', durationSeconds: 60, title: 'Лечь' },
+        { id: 'silence-8-minutes', title: 'Саньям (сутры)' },
+      ],
+    };
+    const extra: SadhanaBlock[] = [
+      ...blocks,
+      silence,
+      { id: 'silence-8-minutes', title: 'Тишина', durationSeconds: 480 },
+    ];
+    const { slots, phases } = resolveSadhanaPractice(custom, extra);
+    expect(slots[0]?.label).toBe('Лечь');
+    expect(slots[1]?.label).toBe('Саньям (сутры)');
+    expect(phases[0]?.label).toBe('Лечь');
+    expect(phases[1]?.label).toBe('Саньям (сутры)');
+  });
+
   it('sums durations with overrides', () => {
     const { totalSeconds, hasUnknown } = sadhanaTotalSeconds(practice, blocks, { 1: 'c' });
     // a=60 + c=30 (from block, override duration on phase id c is 45 for slot 2)

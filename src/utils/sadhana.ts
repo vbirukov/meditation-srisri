@@ -17,6 +17,10 @@ function blocksById(blocks: readonly SadhanaBlock[]): Record<string, SadhanaBloc
   return Object.fromEntries(blocks.map((b) => [b.id, b]));
 }
 
+function phaseDisplayLabel(phase: Pick<SadhanaPhase, 'label' | 'title'>): string | undefined {
+  return phase.label ?? phase.title;
+}
+
 type AudioFields = Pick<
   SadhanaPhase,
   'audioUrl' | 'startAudioUrl' | 'startingAudioUrl' | 'finishingAudioUrl'
@@ -92,7 +96,7 @@ function resolveSingleBlock(
 ): ResolvedSadhanaPhase {
   return {
     id: overrides.id || block.id,
-    label: overrides.label || block.title,
+    label: phaseDisplayLabel(overrides) || block.title,
     durationSeconds: overrides.durationSeconds ?? block.durationSeconds,
     audioUrl: pickMainAudioUrl(overrides, block),
     startingAudioUrl: pickStartingAudioUrl(overrides, block),
@@ -118,7 +122,7 @@ export function expandBlockPhases(
     return [
       {
         id: overrides.id || blockId,
-        label: overrides.label ?? blockId,
+        label: phaseDisplayLabel(overrides) ?? blockId,
         durationSeconds: overrides.durationSeconds,
         audioUrl: pickMainAudioUrl(overrides),
         startingAudioUrl: pickStartingAudioUrl(overrides),
@@ -290,7 +294,7 @@ function resolveSadhanaPhasesInner(
 
     slots.push({
       slotIndex: displaySlotIndex,
-      label: phase.label ?? primaryLabel,
+      label: phaseDisplayLabel(phase) ?? primaryLabel,
       durationSeconds,
       hasUnknownDuration: hasUnknown,
       alternatives: altItems ? buildAlternativeMeta(altItems, byId, practicesById) : undefined,

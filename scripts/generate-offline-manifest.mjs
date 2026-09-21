@@ -39,21 +39,32 @@ function resolveBlock(phase, byId) {
 }
 
 function resolvePhases(practice, blocks) {
+  if (!Array.isArray(practice.phases)) return [];
   const byId = Object.fromEntries(blocks.map((b) => [b.id, b]));
-  return practice.phases.map((p) => {
+  return practice.phases.flatMap((p) => {
+    if (Array.isArray(p.alternatives)) {
+      return p.alternatives.map((alt) => {
+        const block = byId[alt.id];
+        return {
+          audioUrl: pickMainAudio(alt, block),
+          startingAudioUrl: pickStarting(alt, block),
+          finishingAudioUrl: pickFinishing(alt, block),
+        };
+      });
+    }
     const block = resolveBlock(p, byId);
     if (!block) {
-      return {
+      return [{
         audioUrl: pickMainAudio(p),
         startingAudioUrl: pickStarting(p),
         finishingAudioUrl: pickFinishing(p),
-      };
+      }];
     }
-    return {
+    return [{
       audioUrl: pickMainAudio(p, block),
       startingAudioUrl: pickStarting(p, block),
       finishingAudioUrl: pickFinishing(p, block),
-    };
+    }];
   });
 }
 
